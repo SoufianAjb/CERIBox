@@ -1,0 +1,70 @@
+<?php
+$host= "host=localhost";
+$port= "port=5432";
+$dbname= "dbname=Box";
+$credentials = "user=admin password=admin";
+$db = pg_connect( "$host $port $dbname $credentials" );
+$error="";
+
+if(!$db){
+	$error = "Impossible de se connecter à la base de données.";
+}
+else {
+
+	$sql = "CREATE TABLE IF NOT EXISTS Forum (
+        id SERIAL PRIMARY KEY,
+        pseudo VARCHAR(100) NOT NULL,
+        message TEXT NOT NULL,
+        date TIMESTAMP(0) DEFAULT CURRENT_TIMESTAMP
+    	);";
+
+	$ret = pg_query($db, $sql);
+	if (!$ret) {
+    		$error = "Erreur SQL : " . pg_last_error($db);
+	}
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        	$pseudo = trim($_POST["pseudo"] ?? '');
+        	$msg = trim($_POST["msg"] ?? '');
+
+        	if ($pseudo !== '' && $msg !== '') {
+            		pg_query_params($db,
+                	"INSERT INTO Forum (pseudo, message) VALUES ($1, $2);",
+               	 	[$pseudo, $msg]
+            	);
+            	exit;
+        	}
+    	}
+
+	$result = pg_query($db, "SELECT * FROM Forum ORDER BY date DESC LIMIT 10;");
+
+}
+?>
+
+<form action="index.php?page=FORUM"  method="post">
+        Pseudo: <br>
+        <input type="text" name="pseudo"><br>
+        Message: <br>
+        <textarea type="text" name="msg"></textarea><br>
+        <input type="submit">
+</form>
+
+Derniers Messages:
+
+
+	<h3>Messages</h3>
+	<?php while ($row = pg_fetch_assoc($result)) { 
+		$dt = new DateTime($row['date']);
+		$date  = $dt->format('d/m/Y');
+		$heure = $dt->format('H\hi');
+	?>
+		<div>
+			<p>
+				<strong><?= $row['pseudo'] ?></strong><br>
+				<?= $row['message'] ?><br>
+				Envoyé le : <?= $date ?> à <?= $heure ?>
+			</p>
+		</div>
+	<?php	} ?>
+
+
+
